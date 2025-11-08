@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crossy Road 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        #menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: all;
+        }
+
+        #menu h1 {
+            font-size: 72px;
+            color: #fff;
+            margin-bottom: 20px;
+            text-shadow: 4px 4px 8px rgba(0,0,0,0.7);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        #menu p {
+            font-size: 24px;
+            color: #ddd;
+            margin-bottom: 30px;
+        }
+
+        .button {
+            padding: 20px 60px;
+            font-size: 32px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            pointer-events: all;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+        }
+
+        .button:active {
+            transform: translateY(0);
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: all;
+        }
+
+        #gameOver h2 {
+            font-size: 64px;
+            color: #ff6b6b;
+            margin-bottom: 20px;
+            text-shadow: 4px 4px 8px rgba(0,0,0,0.7);
+        }
+
+        #gameOver p {
+            font-size: 32px;
+            color: #fff;
+            margin: 10px 0;
+        }
+
+        #mobileControls {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            pointer-events: all;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 80px);
+            grid-template-rows: repeat(3, 80px);
+            gap: 10px;
+        }
+
+        .control-btn {
+            background: rgba(255,255,255,0.3);
+            border: 3px solid rgba(255,255,255,0.5);
+            border-radius: 15px;
+            font-size: 32px;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .control-btn:active {
+            background: rgba(255,255,255,0.5);
+        }
+
+        .control-btn.empty {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            #mobileControls {
+                display: block;
+            }
+        }
+
+        #loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 8px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="loader"></div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui">
+        <div id="score">0</div>
+
+        <div id="menu">
+            <h1>🐔 CROSSY ROAD 3D</h1>
+            <p>Kuzeye git, engelleri geç!</p>
+            <button class="button" onclick="startGame()">BAŞLA</button>
+            <p style="margin-top: 20px; font-size: 18px;">En İyi Skor: <span id="bestScore">0</span></p>
+        </div>
+
+        <div id="gameOver">
+            <h2>GAME OVER!</h2>
+            <p>Skor: <span id="finalScore">0</span></p>
+            <p>En İyi: <span id="bestScoreGameOver">0</span></p>
+            <button class="button" onclick="restartGame()" style="margin-top: 30px;">YENİDEN OYNA</button>
+        </div>
+
+        <div id="mobileControls">
+            <div class="control-grid">
+                <div class="control-btn empty"></div>
+                <div class="control-btn" ontouchstart="movePlayer('forward')">↑</div>
+                <div class="control-btn empty"></div>
+                <div class="control-btn" ontouchstart="movePlayer('left')">←</div>
+                <div class="control-btn empty"></div>
+                <div class="control-btn" ontouchstart="movePlayer('right')">→</div>
+                <div class="control-btn empty"></div>
+                <div class="control-btn" ontouchstart="movePlayer('backward')">↓</div>
+                <div class="control-btn empty"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        let scene, camera, renderer;
+        let player;
+        let gameState = 'menu';
+        let score = 0;
+        let bestScore = localStorage.getItem('bestScore') || 0;
+        let lanes = [];
+        let cars = [];
+        let decorations = [];
+        let logs = [];
+        let playerGridX = 0;
+        let playerGridZ = 0;
+        let lastScoredZ = 0;
+        let isMoving = false;
+        let difficulty = 1;
+        let isOnLog = false;
+        let currentLog = null;
+
+        const GRID_SIZE = 1;
+        const LANE_WIDTH = 35; // ÇOK DAHA GENİŞ - tam ekran
+        const VIEW_DISTANCE = 25;
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.Fog(0x87ceeb, 15, 60);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 12, 12);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ 
+                canvas: document.getElementById('gameCanvas'),
+                antialias: true 
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -40;
+            dirLight.shadow.camera.right = 40;
+            dirLight.shadow.camera.top = 40;
+            dirLight.shadow.camera.bottom = -40;
+            scene.add(dirLight);
+
+            createPlayer();
+
+            // Başlangıç noktası (0) ve SADECE KUZEY yönü (negatif Z)
+            // HİÇ BOŞLUK YOK - her grid tam 1 birim
+            for (let i = 0; i >= -VIEW_DISTANCE; i--) {
+                createLane(i);
+            }
+
+            document.getElementById('bestScore').textContent = bestScore;
+
+            setTimeout(() => {
+                document.getElementById('loading').style.display = 'none';
+            }, 500);
+
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('keydown', onKeyDown);
+
+            animate();
+        }
+
+        function createPlayer() {
+            const geometry = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+            const material = new THREE.MeshPhongMaterial({ color: 0xffff00 });
+            player = new THREE.Mesh(geometry, material);
+            player.position.set(0, 0.4, 0);
+            player.castShadow = true;
+            scene.add(player);
+        }
+
+        function createLane(z) {
+            const laneType = Math.random();
+            const lane = {
+                z: z,
+                type: null,
+                objects: []
+            };
+
+            if (laneType < 0.35) {
+                lane.type = 'grass';
+                createGrass(z, lane);
+                if (Math.random() > 0.5) {
+                    createDecorations(z, lane);
+                }
+            } else if (laneType < 0.7) {
+                lane.type = 'road';
+                createRoad(z, lane);
+                createCars(z, lane); // Her yolda mutlaka araba
+            } else {
+                lane.type = 'water';
+                createWater(z, lane);
+                createLogs(z, lane); // Her nehirde mutlaka kütük
+            }
+
+            lanes.push(lane);
+        }
+
+        function createGrass(z, lane) {
+            const geometry = new THREE.PlaneGeometry(LANE_WIDTH, GRID_SIZE);
+            const material = new THREE.MeshPhongMaterial({ color: 0x90ee90 });
+            const grass = new THREE.Mesh(geometry, material);
+            grass.rotation.x = -Math.PI / 2;
+            grass.position.set(0, 0, z);
+            grass.receiveShadow = true;
+            scene.add(grass);
+            lane.objects.push(grass);
+        }
+
+        function createRoad(z, lane) {
+            const geometry = new THREE.PlaneGeometry(LANE_WIDTH, GRID_SIZE);
+            const material = new THREE.MeshPhongMaterial({ color: 0x333333 });
+            const road = new THREE.Mesh(geometry, material);
+            road.rotation.x = -Math.PI / 2;
+            road.position.set(0, 0, z);
+            road.receiveShadow = true;
+            scene.add(road);
+            lane.objects.push(road);
+
+            const lineGeometry = new THREE.PlaneGeometry(0.15, GRID_SIZE * 0.6);
+            const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+            for (let i = -8; i <= 8; i += 2) {
+                const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                line.rotation.x = -Math.PI / 2;
+                line.position.set(i * 1.8, 0.01, z);
+                scene.add(line);
+                lane.objects.push(line);
+            }
+        }
+
+        function createWater(z, lane) {
+            const geometry = new THREE.PlaneGeometry(LANE_WIDTH, GRID_SIZE);
+            const material = new THREE.MeshPhongMaterial({ 
+                color: 0x4169e1,
+                transparent: true,
+                opacity: 0.8
+            });
+            const water = new THREE.Mesh(geometry, material);
+            water.rotation.x = -Math.PI / 2;
+            water.position.set(0, -0.1, z);
+            scene.add(water);
+            lane.objects.push(water);
+        }
+
+        function createDecorations(z, lane) {
+            const numTrees = Math.floor(Math.random() * 5) + 3;
+            for (let i = 0; i < numTrees; i++) {
+                const x = (Math.random() - 0.5) * (LANE_WIDTH - 4);
+                
+                const geometry = new THREE.CylinderGeometry(0.3, 0.3, 1.5, 8);
+                const material = new THREE.MeshPhongMaterial({ color: 0x8b4513 });
+                const tree = new THREE.Mesh(geometry, material);
+                tree.position.set(x, 0.75, z);
+                tree.castShadow = true;
+                scene.add(tree);
+                
+                const crownGeometry = new THREE.SphereGeometry(0.5, 8, 8);
+                const crownMaterial = new THREE.MeshPhongMaterial({ color: 0x228b22 });
+                const crown = new THREE.Mesh(crownGeometry, crownMaterial);
+                crown.position.set(x, 1.8, z);
+                crown.castShadow = true;
+                scene.add(crown);
+                
+                decorations.push({ mesh: tree, crown: crown, x: x, z: z }); // x pozisyonu kaydet
+                lane.objects.push(tree, crown);
+            }
+        }
+
+        function createLogs(z, lane) {
+            const direction = Math.random() > 0.5 ? 1 : -1;
+            const speed = (0.018 + Math.random() * 0.025) * difficulty * direction;
+            const numLogs = 2 + Math.floor(Math.random() * 3);
+            const spacing = LANE_WIDTH / numLogs;
+
+            for (let i = 0; i < numLogs; i++) {
+                const startX = (i - numLogs/2) * spacing + spacing/2;
+                
+                const geometry = new THREE.BoxGeometry(3, 0.4, 0.9);
+                const material = new THREE.MeshPhongMaterial({ color: 0x8b4513 });
+                const log = new THREE.Mesh(geometry, material);
+                log.position.set(startX, 0.1, z);
+                log.castShadow = true;
+                scene.add(log);
+
+                logs.push({ 
+                    mesh: log, 
+                    speed: speed, 
+                    z: z,
+                    width: 3,
+                    depth: 0.9,
+                    direction: direction
+                });
+                lane.objects.push(log);
+            }
+        }
+
+        function createCars(z, lane) {
+            const direction = Math.random() > 0.5 ? 1 : -1;
+            const speed = (0.035 + Math.random() * 0.05) * difficulty * direction;
+            const numCars = 1 + Math.floor(Math.random() * 3);
+            const spacing = LANE_WIDTH / numCars;
+
+            for (let i = 0; i < numCars; i++) {
+                const startX = (i - numCars/2) * spacing + spacing/2;
+                
+                // DAHA KÜÇÜK ARABA MODELİ
+                const geometry = new THREE.BoxGeometry(0.7, 0.5, 1.4);
+                const colors = [0xff0000, 0x00ff00, 0x0000ff, 0xff00ff, 0x00ffff, 0xffa500, 0xff1493];
+                const material = new THREE.MeshPhongMaterial({ 
+                    color: colors[Math.floor(Math.random() * colors.length)] 
+                });
+                const car = new THREE.Mesh(geometry, material);
+                car.position.set(startX, 0.25, z);
+                car.castShadow = true;
+                scene.add(car);
+
+                const windowGeometry = new THREE.BoxGeometry(0.6, 0.3, 0.8);
+                const windowMaterial = new THREE.MeshPhongMaterial({ 
+                    color: 0x87ceeb,
+                    transparent: true,
+                    opacity: 0.7
+                });
+                const window = new THREE.Mesh(windowGeometry, windowMaterial);
+                window.position.set(startX, 0.55, z);
+                scene.add(window);
+
+                cars.push({ 
+                    mesh: car, 
+                    window: window,
+                    speed: speed, 
+                    z: z,
+                    direction: direction
+                });
+                lane.objects.push(car, window);
+            }
+        }
+
+        function movePlayer(direction) {
+            if (gameState !== 'playing' || isMoving) return;
+
+            let targetX = playerGridX;
+            let targetZ = playerGridZ;
+
+            switch(direction) {
+                case 'forward':
+                    targetZ -= 1;
+                    break;
+                case 'backward':
+                    targetZ += 1;
+                    break;
+                case 'left':
+                    targetX -= 1;
+                    break;
+                case 'right':
+                    targetX += 1;
+                    break;
+            }
+
+            // Geniş sınırlar
+            if (Math.abs(targetX) > 16) {
+                return;
+            }
+
+            // GÜNEYE GİTMEYİ ENGELLE
+            if (targetZ > 0) {
+                return;
+            }
+
+            // AĞAÇ ENGELİ KONTROLÜ - hareket etmeden önce
+            for (let dec of decorations) {
+                const dx = Math.abs(dec.x - (targetX * GRID_SIZE));
+                const dz = Math.abs(dec.z - (targetZ * GRID_SIZE));
+                if (dx < 0.6 && dz < 0.6) {
+                    // Ağaç var, hareket etme!
+                    return;
+                }
+            }
+
+            isMoving = true;
+            playerGridX = targetX;
+            playerGridZ = targetZ;
+
+            isOnLog = false;
+            currentLog = null;
+
+            animatePlayerMove(targetX * GRID_SIZE, targetZ * GRID_SIZE);
+
+            if (direction === 'forward' && playerGridZ < lastScoredZ) {
+                score++;
+                lastScoredZ = playerGridZ;
+                document.getElementById('score').textContent = score;
+
+                if (score % 20 === 0) {
+                    difficulty += 0.12;
+                }
+
+                // Yeni lane üret (BOŞLUKSUZ)
+                const minZ = Math.min(...lanes.map(l => l.z));
+                if (playerGridZ <= minZ + VIEW_DISTANCE/2) {
+                    removeFarLanes();
+                    createLane(minZ - 1); // TAM 1 birim aralıkla
+                }
+            }
+        }
+
+        function animatePlayerMove(targetX, targetZ) {
+            const startX = player.position.x;
+            const startZ = player.position.z;
+            const duration = 150;
+            const startTime = Date.now();
+
+            function animate() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                const eased = 1 - Math.pow(1 - progress, 3);
+                
+                player.position.x = startX + (targetX - startX) * eased;
+                player.position.z = startZ + (targetZ - startZ) * eased;
+                
+                player.position.y = 0.4 + Math.sin(progress * Math.PI) * 0.5;
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isMoving = false;
+                    checkCollisions();
+                }
+            }
+
+            animate();
+        }
+
+        function checkCollisions() {
+            const currentLane = lanes.find(l => Math.abs(l.z - playerGridZ) < 0.5);
+            
+            if (currentLane && currentLane.type === 'water') {
+                let onSafeLog = false;
+                for (let log of logs) {
+                    if (Math.abs(log.z - player.position.z) < 0.5) {
+                        const dx = Math.abs(log.mesh.position.x - player.position.x);
+                        if (dx < log.width / 2) {
+                            onSafeLog = true;
+                            isOnLog = true;
+                            currentLog = log;
+                            break;
+                        }
+                    }
+                }
+                
+                if (!onSafeLog) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            // Araba çarpışması - KÜÇÜLTÜLMÜŞ COLLISION BOX
+            for (let car of cars) {
+                const dx = Math.abs(car.mesh.position.x - player.position.x);
+                const dz = Math.abs(car.mesh.position.z - player.position.z);
+                if (dx < 0.8 && dz < 0.5) {
+                    gameOver();
+                    return;
+                }
+            }
+        }
+
+        function removeFarLanes() {
+            // Güneydeki (pozitif Z) lane'leri sil
+            lanes = lanes.filter(lane => {
+                if (lane.z > playerGridZ + VIEW_DISTANCE) {
+                    lane.objects.forEach(obj => {
+                        scene.remove(obj);
+                        if (obj.geometry) obj.geometry.dispose();
+                        if (obj.material) obj.material.dispose();
+                    });
+                    return false;
+                }
+                return true;
+            });
+
+            decorations = decorations.filter(dec => {
+                if (dec.z > playerGridZ + VIEW_DISTANCE) {
+                    scene.remove(dec.mesh);
+                    scene.remove(dec.crown);
+                    return false;
+                }
+                return true;
+            });
+
+            // Araba ve kütükleri SİLME, sadece döngüye al
+            cars = cars.filter(car => car.z >= playerGridZ - VIEW_DISTANCE);
+            logs = logs.filter(log => log.z >= playerGridZ - VIEW_DISTANCE);
+        }
+
+        function updateMovingObjects() {
+            // ARABALAR SÜREKLI DÖNGÜDE
+            for (let car of cars) {
+                car.mesh.position.x += car.speed;
+                car.window.position.x += car.speed;
+
+                // Ekrandan çıktıysa karşı tarafa taşı
+                if (car.direction > 0 && car.mesh.position.x > LANE_WIDTH/2 + 3) {
+                    car.mesh.position.x = -LANE_WIDTH/2 - 3;
+                    car.window.position.x = -LANE_WIDTH/2 - 3;
+                } else if (car.direction < 0 && car.mesh.position.x < -LANE_WIDTH/2 - 3) {
+                    car.mesh.position.x = LANE_WIDTH/2 + 3;
+                    car.window.position.x = LANE_WIDTH/2 + 3;
+                }
+            }
+
+            // KÜTÜKLER SÜREKLI DÖNGÜDE
+            for (let log of logs) {
+                log.mesh.position.x += log.speed;
+                
+                // Ekrandan çıktıysa karşı tarafa taşı
+                if (log.direction > 0 && log.mesh.position.x > LANE_WIDTH/2 + 3) {
+                    log.mesh.position.x = -LANE_WIDTH/2 - 3;
+                } else if (log.direction < 0 && log.mesh.position.x < -LANE_WIDTH/2 - 3) {
+                    log.mesh.position.x = LANE_WIDTH/2 + 3;
+                }
+                
+                if (isOnLog && currentLog === log && !isMoving) {
+                    player.position.x += log.speed;
+                    playerGridX = Math.round(player.position.x / GRID_SIZE);
+                    
+                    if (Math.abs(player.position.x) > LANE_WIDTH/2 - 1) {
+                        gameOver();
+                    }
+                }
+            }
+        }
+
+        function updateCamera() {
+            camera.position.z = player.position.z + 12;
+            camera.position.x = player.position.x * 0.15;
+            camera.lookAt(player.position.x, 0, player.position.z);
+        }
+
+        function gameOver() {
+            gameState = 'gameOver';
+            
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('bestScore', bestScore);
+            }
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('bestScoreGameOver').textContent = bestScore;
+            document.getElementById('gameOver').style.display = 'flex';
+        }
+
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            difficulty = 1;
+            playerGridX = 0;
+            playerGridZ = 0;
+            lastScoredZ = 0;
+            isOnLog = false;
+            currentLog = null;
+            player.position.set(0, 0.4, 0);
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('score').textContent = '0';
+        }
+
+        function restartGame() {
+            cars.forEach(car => {
+                scene.remove(car.mesh);
+                scene.remove(car.window);
+            });
+            decorations.forEach(dec => {
+                scene.remove(dec.mesh);
+                scene.remove(dec.crown);
+            });
+            logs.forEach(log => scene.remove(log.mesh));
+            lanes.forEach(lane => {
+                lane.objects.forEach(obj => scene.remove(obj));
+            });
+
+            cars = [];
+            decorations = [];
+            logs = [];
+            lanes = [];
+
+            for (let i = 0; i >= -VIEW_DISTANCE; i--) {
+                createLane(i);
+            }
+
+            document.getElementById('gameOver').style.display = 'none';
+            startGame();
+        }
+
+        function onKeyDown(event) {
+            if (gameState !== 'playing') return;
+
+            switch(event.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    movePlayer('forward');
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    movePlayer('backward');
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    movePlayer('left');
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    movePlayer('right');
+                    break;
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (gameState === 'playing') {
+                updateMovingObjects();
+                updateCamera();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
